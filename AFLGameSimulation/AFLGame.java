@@ -1,48 +1,56 @@
+/**
+ * This class is the master class of the game, it is responsible for controlling the game
+ * and displaying and receiving user interaction. It defers to GameModel for the logic
+ * of individual events
+ * 
+ * @author Daniel Schepisi
+ * @version ver 1.0.0
+ */
 import java.util.ArrayList;
 
 public class AFLGame
 {
-    private final int EVENTS_PER_QUARTER = 80;
-    private final double REPORTED_CHANCE_PER_GAME = 0.01;
-    private final double INJURED_CHANCE_PER_EVENT = 0.02;
-    private static final int MAX_NUMBER_OF_STAR_PLAYERS = 8;
+    public static final int EVENTS_PER_PERIOD = 80;
+    public static final int MAX_NUMBER_OF_STAR_PLAYERS = 8;
+    public static final int NUMBER_OF_PERIODS = 4;
 
-    private Team[] teams;
-    private int currentQuarter;
-    private Team teamWithPossession;
-    private Player playerWithPossession;
+    private final GameModel gameModel;
+    private final Event[] gameEvents;
 
-    //??default constructor
-
-    public AFLGame(int starPlayers)
+    public AFLGame()
     {
-        this.teams = new Team[2];
-        this.currentQuarter = 1;
-        createTeams(starPlayers);
+        this.gameModel = new GameModel();
+        this.gameEvents = new Event[NUMBER_OF_PERIODS * EVENTS_PER_PERIOD];
     }
 
-    private void createTeams(int starPlayers)
+    public AFLGame(GameModel gameModel)
     {
-        FileIO fileio = new FileIO();
-
-        //need to catch error around here and terminate if Exception
-        //maybe we need this class to throw an Exception so that we can catch it here
-        //maybe we can put a throws in teh catch in fileio?
-        String teamAText = fileio.readFile("teamA.txt");
-        String teamBText = fileio.readFile("teamB.txt");
-
-        setTeams(new Team(teamAText, starPlayers), new Team(teamBText, starPlayers)); //condense?
+        this.gameModel = gameModel;
+        this.gameEvents = new Event[NUMBER_OF_PERIODS * EVENTS_PER_PERIOD];
     }
 
-    public static int getMaxNumberOfStarPlayers()
+    /**
+    * Gets the array which holds all of the game's events
+    */
+    public Event[] getGameEvents()
     {
-        return MAX_NUMBER_OF_STAR_PLAYERS;
+        return this.gameEvents;
     }
 
+    /**
+    * Gets the gameModel associated with the game
+    */
+    public GameModel getGameModel()
+    {
+        return this.gameModel;
+    }
+
+    /**
+    * This is the main method which begins the program execution
+    * @param    args    An array of string passed in as command line parameters
+    */
     public static void main(String[] args)
     {
-        //ask for number of star players
-        //maybe put into method and init AFLGame first
         Input consoleReader = new Input();
         Validator validator = new Validator();
         int numberOfStarPlayers = 0;
@@ -51,293 +59,264 @@ public class AFLGame
         {
             try
             {
-                numberOfStarPlayers = consoleReader.askForIntegerInput("Enter number of star players for each team:"); //too long
-                if (validator.intWithinRange(numberOfStarPlayers, 0, getMaxNumberOfStarPlayers())) //??code elsewhere
+                numberOfStarPlayers = consoleReader.askForIntegerInput(
+                    "Enter number of star players for each team:");
+                if (validator.intWithinRange(
+                        numberOfStarPlayers, 0, AFLGame.MAX_NUMBER_OF_STAR_PLAYERS
+                    ))
                     proceed = true;
                 else
-                    System.out.println("Please enter an integer from 0 - " + getMaxNumberOfStarPlayers());
+                    System.out.println(
+                        "Please enter an integer from 0 - " + AFLGame.MAX_NUMBER_OF_STAR_PLAYERS
+                    );
             }
             catch (Exception e)
             {
-                System.out.println("Please enter an integer from 0 - " + getMaxNumberOfStarPlayers());
+                System.out.println(
+                    "Please enter an integer from 0 - " + AFLGame.MAX_NUMBER_OF_STAR_PLAYERS
+                );
             }
         } while (proceed == false);
 
-        AFLGame game = new AFLGame(numberOfStarPlayers);
-        //maybe GameModel in constructor? or in start game
-        game.startGame();
-        game.endGame(false); //this reads poorly, plus can't have this boolean
+        AFLGame game = new AFLGame(new GameModel(numberOfStarPlayers));
+
+        game.playGame();
+        game.printStatistics();
+        game.getGameModel().saveStatsToFile();
     }
 
-    public void setTeams(Team[] teams)
+    /**
+    * Starts the game and prints the result of each event to the screen
+    */
+    private void playGame()
     {
-        this.teams = teams;
-    }
+        int period = 1;
+		boolean continueGame = true;
 
-    public void setTeams(Team teamOne, Team teamTwo)
-    {
-        Team[] teamArray = {teamOne, teamTwo};
-        setTeams(teamArray);
-    }
-
-    //gameModel
-    private Team pickRandomTeam()
-    {
-        return (Math.random() < 0.5) ? teams[0] : teams[1];
-    }
-
-    public void startGame()
-    {
-        do 
+		do 
         {
-            System.out.println("-------------------------");
-            System.out.println("Quarter: " + this.currentQuarter);
-            System.out.println("-------------------------");
-            this.printScore();
-            //maybe this becomes while loop to allow for forfeit boolean
-            for (int i = 0 ; i < EVENTS_PER_QUARTER ; i++)
-            {
-                //pass all this to a game model that can have access to the player (and team)
-                //then pretty much here 97 > 183 can go and just return the outcomes that can then be printed to screen
-                //will have to think through what is passed back and how it's handled. esp scores and forfeits.
-                //maybe gameModel always passes back continueGame/gameForfeit boolean
+			printPeriodStart(period);
+					
+			for (int i = 1 ; i <= EVENTS_PER_PERIOD ; i++)
+			{
+                System.out.print("#" + i + "\t");
+                int gameEventNumber = (i-1) + ((period - 1) * EVENTS_PER_PERIOD);
+				Event currentEvent = getGameModel().playEvent();
+				gameEvents[gameEventNumber] = currentEvent;
 
-                if (this.playerWithPossession == null)
+                Player bouncerWinner = currentEvent.getBounceWinner();
+                if (bouncerWinner != null)
+                    System.out.print(bouncerWinner.getPlayerName() 
+                        + " " + "wins the ball from the bounce.\n\t");
+
+                String playerName = currentEvent.getKickingPlayerName();
+                String newPlayerName = "";
+                String newPlayerPosition = "";
+                Player receivingPlayer = currentEvent.getReceivingPlayer();
+                if (receivingPlayer != null)
                 {
-                    this.teamWithPossession = pickRandomTeam(); //these fields should change to setTeamWithPossession
-                    this.playerWithPossession = teamWithPossession.chooseRandomMidfielder();
+                    newPlayerName = receivingPlayer.getPlayerName();
+                    newPlayerPosition = receivingPlayer.getFieldPosition().toLowerCase();
                 }
-            
 
-                String eventOutcome = this.playerWithPossession.kick();
-
-                //you will need to print this stuff
-                // System.out.print(this.teamWithPossession.getTeamName() + "\t"); //to delete
-                System.out.print(this.playerWithPossession.getPlayerName() + "\t"); //write direct method for this
-                System.out.print(eventOutcome + "\n"); //to delete
-
-        
-                switch (eventOutcome) //watch for validation on assigning from teams
+                switch (currentEvent.getResult())
                 {
                     case "Goal":
-                        //assign goal
-                        this.teamWithPossession.scoreGoal();
-                        this.printScore();
-                        this.playerWithPossession = null;
+                        System.out.println(playerName + " kicks a goals! 6 points!");
+                        printScore();
                         break;
                     case "Behind":
-                        // assign behind
-                        this.teamWithPossession.scoreBehind();
-                        this.printScore();
-                        swapTeams();
-                        this.playerWithPossession = teamWithPossession.chooseRandomDefender();
+                        System.out.println(playerName + " kicks a behind, 1 point.");
+                        printScore();
                         break;
-                    case "Pass Forward":
-                        this.playerWithPossession = teamWithPossession.chooseRandomForwardExcluding(this.playerWithPossession);
+                    case "Pass":
+                        System.out.println(playerName + " passes the ball to " 
+                            + newPlayerPosition + " " + newPlayerName + ".");
                         break;
-                    case "Pass Midfielder":
-                        this.playerWithPossession = teamWithPossession.chooseRandomMidfielderExcluding(this.playerWithPossession);
-                        break;
-                    case "Turnover Forward":
-                        swapTeams();
-                        this.playerWithPossession = teamWithPossession.chooseRandomForward();
-                        break;
-                    case "Turnover Midfielder":
-                        swapTeams();
-                        this.playerWithPossession = teamWithPossession.chooseRandomMidfielder();
-                        break;
-                    case "Turnover Defender":
-                        swapTeams();
-                        this.playerWithPossession = teamWithPossession.chooseRandomDefender();
+                    case "Turnover":
+                        System.out.println(playerName + " turns the ball over to " 
+                            + newPlayerPosition + " " + newPlayerName + ".");
                         break;
                     default:
-                        //something went wrong
-                        break;     
+                        System.out.println("An unexpected result was received in AFLGame.");
+                    break;
                 }
 
-                //injured Player
-                if(Math.random() < INJURED_CHANCE_PER_EVENT)
+                Player injuredPlayer = currentEvent.getInjuredPlayer();
+                if (injuredPlayer != null)
+                    print("\t" + injuredPlayer.getPlayerName() + " " + "was injured.");
+                    
+                ArrayList<Player> reportedPlayers = currentEvent.getReportedPlayers();
+                    for (Player player : reportedPlayers)
+                        print("\t" + player.getPlayerName() + " " + "was reported.");
+
+				Team teamWithTooManyInjuires = getGameModel().teamWithoutEnoughPlayers();
+
+				if (teamWithTooManyInjuires != null && !(period == NUMBER_OF_PERIODS && i == EVENTS_PER_PERIOD))
                 {
-                    String injuredPlayerName = pickRandomTeam().injurePlayer(); //don't like this
-                    injuredPlayerName += " was injured.";
-                    System.out.println(injuredPlayerName);
-
-                    //check enough players still
-                    for(Team team : teams)
-                    {
-                        if(team.getActivePlayers().size() < 18)
-                        {
-                            System.out.println("Game forfeit!");
-                            endGame(true);
-                            return; //check these two lines of logic with the break out
-
-                        }
-                    }
+                    printLine();
+				    System.out.println("\tGame forfeit by " + teamWithTooManyInjuires.getTeamName());
+                    continueGame = false;
+					break;
                 }
+			}
 
-                //reported players
-                for(Team team : teams)
-                {
-                    for(Player player : team.getActivePlayers())
-                    {
-                        if(Math.random() < chanceOfBeingReportedPerEvent())
-                        {
-                            player.setIsReported(true); //maybe chagne to report
-                            System.out.println(player.getPlayerName() + " was reported.");
-                        }
-                    }
-                }
-            }
+			getGameModel().setPlayerWithPossession(null);
+			getGameModel().setTeamWithPossession(null);
 
-            this.currentQuarter++;
-        // && continueGame/gameNotForfeit boolean
-        } while (currentQuarter <= 4);
+			period++;
+		} while (period <= NUMBER_OF_PERIODS && continueGame);
     }
 
-    //gameModel
-    private double chanceOfBeingReportedPerEvent()
+    /**
+    * A helper method to print to the screen
+    * @param    text    A string to print out
+    */
+    private void print(String text)
     {
-        return REPORTED_CHANCE_PER_GAME / EVENTS_PER_QUARTER / 4;
+        System.out.println(text);
     }
 
+    /**
+    * Prints the results of the game to the screen
+    */
+    private void printGameOverResults()
+    {
+        printLine();
+        print("\t\tGame Over");
+        Team winner = getGameModel().getWinningTeam();
+        if (winner == null)
+            print("\tThe game was a draw!");
+        else
+            print("\tThe winner is " + winner.getTeamName());
+        printScore();
+        printLine();
+    }
+
+    /**
+    * Prints the injured players from the game to the screen
+    * @param    stats    The Statistics that contain the data
+    */
+    private void printInjuredPlayers(Statistics stats)
+    {
+        ArrayList<PlayerStats> injuries = stats.getHighlights("Injuries");
+        print("Injured Players:");
+        for (PlayerStats playerStats : injuries)
+            print("\t" + playerStats.getName());
+    }
+
+    /**
+    * Helper method that prints a line to the screen
+    */
+    private void printLine()
+    {
+        System.out.println("\t------------------------------");
+    }
+
+    /**
+    * Prints the players for each team who kicked the most goals
+    * @param    stats    The Statistics that contain the data
+    */
+    private void printMostGoals(Statistics stats)
+    {
+        ArrayList<PlayerStats> mostGoals = stats.getHighlights("Goals");
+        print("Players with the most goals for each team:");
+        for (PlayerStats playerStats : mostGoals)
+        {
+            print("\t" + playerStats.getName() 
+                + " " + playerStats.getGoals() + " goals."
+            );
+        }
+    }
+
+    /**
+    * Prints the players from each team who had the most kicks
+    * @param    stats    The Statistics that contains the data
+    */
+    private void printMostKicks(Statistics stats)
+    {
+        ArrayList<PlayerStats> mostKicks = stats.getHighlights("Kicks");
+        print("Players with the most kicks for each team:");
+        for (PlayerStats playerStats : mostKicks)
+        {
+            print("\t" + playerStats.getName() 
+                + " " + playerStats.getKicks() + " kicks."
+            );
+        }
+    }
+
+    /**
+    * Prints a block stating the quarter and the score
+    * @param    period    An integer stating the period of the game
+    */
+    private void printPeriodStart(int period)
+    {
+        printLine();
+        System.out.println("\t\tQuarter: " + period + "\n");
+        printLine();
+        printScore();
+    }
+
+    /**
+    * Prints the stats for each player
+    * @param    stats    The Statistics that contains the data
+    */
+    private void printPlayerStats(Statistics stats)
+    {
+        print("Individual Player Stats:");
+        ArrayList<PlayerStats> allPlayerStats = stats.getAllPlayerStats();
+        for(PlayerStats playerStats : allPlayerStats)
+        {
+            String playerName = playerStats.getName();
+            String injured = "was" + (playerStats.isInjured() ? " " : "n't ") + "injured,";
+            String reported = "was" + (playerStats.isReported() ? " " : "n't ") + "reported,";
+            String kicks = playerStats.getKicks() 
+                + (playerStats.getKicks() == 1 ? " kick," : " kicks,");
+            String goals = playerStats.getGoals() 
+                + (playerStats.getGoals() == 1 ? " goal" : " goals");
+            String disposals = "and " 
+                + String.format("%.2f", playerStats.getEffectiveDisposals()) 
+                + "% effective disposals.";
+
+            String formattedData = String.format("%-10s %-15s %-16s %-9s %-8s %-31s", 
+                playerName, injured, reported, kicks, goals, disposals);
+            print("\t" + formattedData);
+        }
+    }
+
+    /**
+    * Prints out the players who were reported during the game
+    * @param    stats    The Statistics that contains the data
+    */
+    private void printReportedPlayers(Statistics stats)
+    {
+        ArrayList<PlayerStats> reported = stats.getHighlights("Reported");
+        print("Reported Players:");
+        for (PlayerStats playerStats : reported)
+            print("\t" + playerStats.getName());
+    }
+
+    /**
+    * Prints all the required statistics
+    */
+    private void printStatistics()
+    {
+        Statistics stats = new Statistics(getGameEvents(), getGameModel().getTeams());
+        printGameOverResults();
+        printMostKicks(stats);
+        printMostGoals(stats);
+        printPlayerStats(stats);
+        printInjuredPlayers(stats);
+        printReportedPlayers(stats);
+    }
+
+    /**
+    * Prints the game score to teh screen
+    */
     private void printScore()
     {
-        //ditch all this, but if not, reduce coupling at least
-        System.out.println(teams[0].getTeamName() + ": " + teams[0].displayScore());
-        System.out.println(teams[1].getTeamName() + ": " + teams[1].displayScore());
+        for(Team team : getGameModel().getTeams())
+            print("\t" + getGameModel().getTeamNameForTeam(team) 
+                + ": " + getGameModel().displayScoreForTeam(team));
     }
-
-    //go to game model
-    private void swapTeams() //maybe call turnover
-    {
-        if (this.teams[0] == this.teamWithPossession)
-            this.teamWithPossession = teams[1];
-        else
-            this.teamWithPossession = teams[0];
-    }
-
-    public void endGame(boolean forfeit)
-    {
-        //probably here ln 221 > 331 to a statistics model
-        if(forfeit)
-        {
-            String winner = (teams[0].getActivePlayers().size() < 18) ? teams[1].getTeamName() : teams[0].getTeamName();
-            System.out.println("\nTHE WINNER IS: " + winner + " (due to forfeit)!");
-        }
-        else
-        {
-            //must change
-            String winner = teams[0].getScore().getPoints() > teams[1].getScore().getPoints() ? teams[0].getTeamName() : teams[1].getTeamName();
-            if(teams[0].getScore().getPoints() == teams[1].getScore().getPoints())
-                System.out.println("\nIT'S A DRAW!");
-            else
-                System.out.println("\nTHE WINNER IS: " + winner + "!");
-        }
-
-
-        System.out.println("\nFinal Score (Behinds, Goals, Points):");
-        this.printScore();
-        
-        //most kicks
-        for(Team team : teams)
-        {
-            System.out.println("\nMost Kicks for " + team.getTeamName());
-            ArrayList<Player> mostKicks = new ArrayList<Player>();
-            for(Player player : team.getPlayers()) //I'd like to sort the players
-            {
-                int playerKicks = player.getKicks();
-                if(mostKicks.size() > 0)
-                {
-                    int max = mostKicks.get(0).getKicks();
-                    if(playerKicks > max)
-                    {
-                        mostKicks.clear();
-                        mostKicks.add(player);
-                    }
-                    else if (playerKicks == max)
-                        mostKicks.add(player);
-                }
-                else
-                {
-                    mostKicks.add(player);
-                }
-            }
-
-            for (Player player : mostKicks)
-            {
-                System.out.println(player.getPlayerName());
-            }
-        }
-
-        //most goals
-        for(Team team : teams)
-        {
-            System.out.println("\nMost Goals for " + team.getTeamName());
-            ArrayList<Player> mostGoals = new ArrayList<Player>();
-            for(Player player : team.getPlayers()) 
-            {
-                int playerGoals = player.getScore().getGoals(); //write helper method if this doesn't move
-                if(mostGoals.size() > 0)
-                {
-                    int max = mostGoals.get(0).getKicks();
-                    if(playerGoals > max)
-                    {
-                        mostGoals.clear();
-                        mostGoals.add(player);
-                    }
-                    else if (playerGoals == max)
-                        mostGoals.add(player);
-                }
-                else
-                {
-                    if(playerGoals > 0)
-                        mostGoals.add(player);
-                }
-            }
-
-            if (mostGoals.size() > 0)
-            {
-                for (Player player : mostGoals)
-                {
-                    System.out.println(player.getPlayerName());
-                }
-            }
-            else
-                System.out.println("No goal scorers.");
-        }
-        
-        //player stats
-        for(Team team : teams)
-        {
-            System.out.println("\n" + team.getTeamName());
-            for(Player player : team.getPlayers()) //I'd like to sort the players
-            {
-                System.out.println(player.getStats());
-            }
-        }
-
-        System.out.println("\nInjured Players:");
-
-        for(Team team : teams)
-        {
-            System.out.print(team.listInjuredPlayers());
-        }
-
-        System.out.println("\nReported Players:");
-
-        for(Team team : teams)
-        {
-            System.out.print(team.listReportedPlayers());
-        }
-
-        //prep all data for print from stats above
-        FileIO fileio = new FileIO();
-
-        for(Team team : teams)
-        {
-            String teamData = team.statsToWrite();
-            String fileName = team.getTeamName() + "Updated.txt"; //these are currently the wrong file names
-            fileio.writeFile(teamData, fileName);
-        }
-    }
-} //currently 354, lets see what we can drop this to
+} 

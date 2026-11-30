@@ -1,38 +1,31 @@
+/**
+ * The Team class contains the associated players and score
+ * of the team
+ * 
+ * @author Daniel Schepisi
+ * @version ver 1.0.0
+ */
+
 import java.util.ArrayList;
 import java.util.Collections;
 
 public class Team
 {
-    private String teamName;
-    private Score score;
     private ArrayList<Player> players;
-
-    private ArrayList<Player> forwards;
-    private ArrayList<Player> midfielders;
-    private ArrayList<Player> defenders;
-    private ArrayList<Player> reserves;
-    private ArrayList<Player> injuredPlayers;
-
-    //reported players ArrayList
+    private Score score;
+    private String teamName;
 
     public Team()
     {
         this.teamName = "No Name";
         this.players = new ArrayList<Player>();
         this.score = new Score();
-
-        this.players = new ArrayList<Player>();
-        this.forwards = new ArrayList<Player>();
-        this.midfielders = new ArrayList<Player>();
-        this.defenders = new ArrayList<Player>();
-        this.reserves = new ArrayList<Player>();
-        this.injuredPlayers = new ArrayList<Player>();
     }
 
     public Team(String teamText, int starPlayers)
     {
-        this();
-        
+        this.players = new ArrayList<Player>();
+        this.score = new Score();
 
         String[] teamData = teamText.split("\r\n");
         int i = 0;
@@ -40,246 +33,114 @@ public class Team
         for (String element : teamData)
         {
             if (i == 0)
-                teamName = element;
+            {
+                if(Validator.isBlank(element))
+                {
+                    System.out.println("Error creating team. Team name must not be blank");
+                    System.out.println("Exiting game.");
+                    System.exit(1);
+                }
+                else
+                    this.teamName = element;
+            }
             else
             {
                 String[] playerData = element.split(",");
-                Player player = new Player(playerData[0], playerData[1], Integer.parseInt(playerData[2])); //fix later
-                players.add(player);
-
-                switch (player.getFieldPosition().toLowerCase())
+                try 
                 {
-                    case "forward":
-                        this.forwards.add(player);
-                        break;
-                    case "midfielder":
-                        this.midfielders.add(player);
-                        break;
-                    case "defender":
-                        this.defenders.add(player);
-                        break;
-                    case "reserve":
-                        this.reserves.add(player);
-                        break;
-                    default:
-                        System.out.println("Error assigning the player a position."); //???
-                        break;
+                    Player player = new Player(playerData[0], 
+                        playerData[1], Integer.parseInt(playerData[2]));
+                    players.add(player);
                 }
+                catch (IllegalArgumentException e)
+                {
+                    System.out.println("Error creating player. " + e.getMessage());
+                    System.out.println("Exiting game.");
+                    System.exit(1);
+                }  
             }
 
             i++;
         }
 
-        //all players like below, or only those on the field??
-        //set star players
+        if(i != 23)
+        {
+            System.out.println("Team must have 22 players not " + i);
+            System.out.println("Exiting game.");
+            System.exit(1);
+        }
+
+        int forwards = 0;
+        int midfielders = 0;
+        int defenders = 0;
+        for (Player player : this.players)
+        {
+            switch (player.getFieldPosition())
+            {
+                case "Forward":
+                    forwards++;
+                    break;
+                case "Midfielder":
+                    midfielders++;
+                    break;
+                case "Defender":
+                    defenders++;
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        if (forwards < 5 || midfielders < 5 || defenders < 5)
+        {
+            System.out.println("Team must have at least 5 players in each position.");
+            System.out.println("Exiting game.");
+            System.exit(1);
+        }
+
         if (starPlayers > 0)
         {
-            ArrayList<Player> temp = new ArrayList<Player>(getPlayers());
-            Collections.shuffle(temp);
+            ArrayList<Player> activePlayers = new ArrayList<Player>(getActivePlayers());
+            Collections.shuffle(activePlayers);
             for(int x = 0 ; x < starPlayers ; x++)
             {
-                temp.get(x).setStarPlayer(true);
+                activePlayers.get(x).setStarPlayer(true);
             }
         }
     }
 
-    public ArrayList<Player> getActivePlayers()
+    /**
+    * Chooses a random player from the provided position
+    * @param    position    The position of the player required
+    */
+    public Player chooseRandomPlayerFromPosition(String position)
     {
-        ArrayList<Player> activePlayers = new ArrayList<Player>();
-        activePlayers.addAll(getForwards());
-        activePlayers.addAll(getMidfielders());
-        activePlayers.addAll(getDefenders());
-        return activePlayers;
+        ArrayList<Player> temp = new ArrayList<Player>(getPlayersOfPosition(position));
+        Collections.shuffle(temp);
+        return temp.get(0);
     }
 
-    public ArrayList<Player> getForwards()
+    /**
+    * Chooses a random player from the provided position excluding
+    * the given player
+    * @param    position    The position of the player required
+    * @param    player    The player to exculde from selection
+    */
+    public Player chooseRandomPlayerFromPositionExcluding(String position, Player player)
     {
-        // // more like, though maybe this is just an array
-        // for(Player player : players)
-        // {
-        //     if(player.isInjured() == false && player.getFieldPosition().isEqual("Forward"))
-        //     {
-        //         //add this shit to array.
-        //     }
-        // }
-
-        return this.forwards;
-    }
-
-    public ArrayList<Player> getMidfielders()
-    {
-        return this.midfielders;
-    }
-
-    public ArrayList<Player> getDefenders()
-    {
-        return this.defenders;
-    }
-
-    public ArrayList<Player> getReserves()
-    {
-        return this.reserves;
-    }
-
-    public ArrayList<Player> getInjuredPlayers()
-    {
-        return this.injuredPlayers;
-    }
-
-    public String injurePlayer() //check validation
-    {
-        String injuredPlayerName = "";
-        ArrayList<Player> activePlayers = getActivePlayers();
-        if(activePlayers.size() > 0)
-        {
-            Collections.shuffle(activePlayers);
-            Player injuredPlayer = activePlayers.get(0);
-            injuredPlayer.injure();
-            getInjuredPlayers().add(injuredPlayer); //we want this?
-
-
-            replacePlayer(injuredPlayer);
-            injuredPlayerName = injuredPlayer.getPlayerName();
-        }
-
-        return injuredPlayerName;
-    }
-
-    private void replacePlayer(Player injuredPlayer) //surely can improve this
-    {
-        String position = injuredPlayer.getFieldPosition();
-        if(getReserves().size() > 0)
-        {
-            switch (position.toLowerCase())
-            {
-                case "forward":
-                    getForwards().remove(injuredPlayer);
-                    getReserves().get(0).setFieldPosition("Forward");
-                    getForwards().add(getReserves().get(0));
-                    getReserves().remove(0);
-                    break;
-                case "midfielder":
-                    getMidfielders().remove(injuredPlayer);
-                    getReserves().get(0).setFieldPosition("Midfielder");
-                    getMidfielders().add(getReserves().get(0));
-                    getReserves().remove(0);
-                    break;
-                case "defender":
-                    getDefenders().remove(injuredPlayer);
-                    getReserves().get(0).setFieldPosition("Defender");
-                    getDefenders().add(getReserves().get(0));
-                    getReserves().remove(0);
-                    break;
-            }
-        }
-        else
-        {
-            switch (position.toLowerCase())
-            {
-                case "forward":
-                    getForwards().remove(injuredPlayer);
-                    break;
-                case "midfielder":
-                    getMidfielders().remove(injuredPlayer);
-                    break;
-                case "defender":
-                    getDefenders().remove(injuredPlayer);
-                    break;
-            }
-        }
-    }
-
-    public String listInjuredPlayers()
-    {
-        String injuredPlayers = "";
-        for(Player player : getInjuredPlayers())
-        {
-            injuredPlayers += player.getPlayerName() + "\n";
-        }
-
-        return injuredPlayers;
-    }
-
-    public String listReportedPlayers()
-    {
-        String reportedPlayers = "";
-        for(Player player : getPlayers())
-        {
-            if(player.isReported())
-                reportedPlayers += player.getPlayerName() + "\n";
-        }
-
-        return reportedPlayers;
-    }
-
-    public String statsToWrite()
-    {
-        String data = getTeamName();
-        for(Player player : getPlayers())
-        {
-            data += "\n" + player.getPlayerName() + "," + player.getFieldPosition() + "," + player.getSeasonGoals();
-        }
-
-        return data;
-    }
-
-    public String getTeamName()
-    {
-        return this.teamName;
-    }
-
-    public Player chooseRandomForward()
-    {
-        Collections.shuffle(this.forwards);
-        return this.forwards.get(0); //need validation checks and do I want shuffle arrayLIst??
-    }
-
-    public Player chooseRandomForwardExcluding(Player player)
-    {
-        ArrayList<Player> temp = new ArrayList<Player>(this.forwards);
+        ArrayList<Player> temp = new ArrayList<Player>(getPlayersOfPosition(position));
         if (temp.contains(player))
             temp.remove(player);
-        Collections.shuffle(temp); //need validation checks
-        return temp.get(0); //need validation checks
+        Collections.shuffle(temp);
+        return temp.get(0);
     }
 
-    public Player chooseRandomMidfielder()
+    /**
+    * Returns a string of the state of the team
+    */
+    public String display()
     {
-        Collections.shuffle(this.midfielders); //need validation checks
-        return this.midfielders.get(0); //need validation checks
-    }
-
-    public Player chooseRandomMidfielderExcluding(Player player)
-    {
-        ArrayList<Player> temp = new ArrayList<Player>(this.midfielders);
-        if (temp.contains(player))
-            temp.remove(player);
-        Collections.shuffle(temp); //need validation checks
-        return temp.get(0); //need validation checks
-    }
-
-    public Player chooseRandomDefender()
-    {
-        Collections.shuffle(this.defenders); //need validation checks
-        return this.defenders.get(0); //need validation checks
-    }
-
-
-
-    // public Player chooseRandomReserve()
-    // {
-    //     return Collections.shuffle(this.reserves)[0]; //need validation checks
-    // }
-
-
-    // private Player chooseRandomPlayer(String position)
-    // {
-    //     switch position
-    // }
-
-    public String display() //do better version
-    {
-        String state = this.teamName;
+        String state = getTeamName();
 
         for (Player player : players)
         {
@@ -289,28 +150,146 @@ public class Team
         return state;
     }
 
+    /**
+    * Returns a string with the score of the team
+    */
     public String displayScore()
     {
-        return this.score.display();
+        return getScore().display();
     }
 
+    /**
+    * Returns players who are currently in play on the field
+    */
+    public ArrayList<Player> getActivePlayers()
+    {
+        ArrayList<Player> activePlayers = new ArrayList<Player>();
+        activePlayers.addAll(getPlayersOfPosition("Forward"));
+        activePlayers.addAll(getPlayersOfPosition("Midfielder"));
+        activePlayers.addAll(getPlayersOfPosition("Defender"));
+        return activePlayers;
+    }
+
+    /**
+    * Returns players who are injured
+    */
+    public ArrayList<Player> getInjuredPlayers()
+    {
+        ArrayList<Player> injuredPlayers = new ArrayList<Player>();
+        for(Player player : getPlayers())
+        {
+            if(player.isInjured())
+            {
+                injuredPlayers.add(player);
+            }
+        }
+        return injuredPlayers;
+    }
+
+    /**
+    * Returns all the players in the team
+    */
     public ArrayList<Player> getPlayers()
     {
         return this.players;
     }
 
+    /**
+    * Returns uninjured players of the requested position
+    * @param    position    The position of the players required
+    */
+    public ArrayList<Player> getPlayersOfPosition(String position)
+    {
+        ArrayList<Player> requestedPlayers = new ArrayList<Player>();
+        for(Player player : getPlayers())
+        {
+            if(player.isInjured() == false && player.getFieldPosition().equals(position))
+            {
+                requestedPlayers.add(player);
+            }
+        }
+
+        return requestedPlayers;
+    }
+
+    /**
+    * Returns the team's points
+    */
+    public int getPoints()
+    {
+        return getScore().getPoints();
+    }
+
+    /**
+    * Returns the team's score
+    */
     public Score getScore()
     {
         return this.score;
     }
 
+    /**
+    * Returns the team's name
+    */
+    public String getTeamName()
+    {
+        return this.teamName;
+    }
+
+    /**
+    * Replaces the injured player with a reserve player 
+    * if possible
+    * @param    injuredPlayer    The player to be replaced
+    */
+    public void replacePlayer(Player injuredPlayer)
+    {
+        String position = injuredPlayer.getFieldPosition();
+        if(getPlayersOfPosition("Reserve").size() > 0)
+        {
+            getPlayersOfPosition("Reserve").get(0).setFieldPosition(position);
+        }
+    }
+
+    /**
+    * Adds a behind to the score
+    */
     public void scoreBehind()
     {
         getScore().addBehind();
     }
 
+    /**
+    * Adds a goal to the score
+    */
     public void scoreGoal()
     {
         getScore().addGoal();
+    }
+
+    /**
+    * Sets the players on the team
+    * @param    players    The players to be on the team
+    */
+    private void setPlayers(ArrayList<Player> players)
+    {
+        this.players = players;
+    }
+
+    /**
+    * Sets the team score
+    * @param    score    The team's score
+    */
+    private void setScore(Score score)
+    {
+        this.score = score;
+    }
+
+    /**
+    * Sets the name of the team
+    * @param    teamName    The name of the team
+    */
+    private void setTeamName(String teamName)
+    {
+        this.teamName = teamName;
     }
 }
