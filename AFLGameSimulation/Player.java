@@ -1,178 +1,208 @@
+/**
+ * The class manages the state of the players of the game
+ * 
+ * @author Daniel Schepisi
+ * @version ver 1.0.0
+ */
 public class Player
 {
-    private String playerName;
     private String fieldPosition;
-    private int seasonGoals;
-    private boolean starPlayer;
     private boolean isInjured;
     private boolean isReported;
-    private Score score;
-    private int effectiveDisposals;
-    private int kicks;
-
-    //team??
+    private String playerName;
+    private int seasonGoals;
+    private boolean starPlayer;
 
     public Player()
     {
-        this.playerName = "";
-        this.fieldPosition = "";
+        this.playerName = "No Name";
+        this.fieldPosition = "Reserve";
         this.seasonGoals = 0;
         this.starPlayer = false;
         this.isInjured = false;
         this.isReported = false;
-        this.score = new Score();
-        this.effectiveDisposals = 0;
-        this.kicks = 0;
     }
 
+    /**
+     * Constructor that validates input arguments
+     * @param playerName The name of the player
+     * @param fieldPosition Position of the player
+     * @param seasonGoals The number of seasonGoals (must be non-negative)
+     * @throws IllegalArgumentException if seasonGoals are negative or
+     * fieldPosition isn't valid
+     */
     public Player(String playerName, String fieldPosition, int seasonGoals)
     {
-        this();
+        if (Validator.isBlank(playerName))
+            throw new IllegalArgumentException("PlayerName can't be blank.");
         this.playerName = playerName;
-        this.fieldPosition = fieldPosition;
-        this.seasonGoals = seasonGoals; //do i have to use setters if i'm calling this()
-    }
+        if (fieldPosition.equals("Forward") 
+            || fieldPosition.equals("Midfielder")
+            || fieldPosition.equals("Defender")
+            || fieldPosition.equals("Reserve"))
+            this.fieldPosition = fieldPosition;
+        else 
+            throw new IllegalArgumentException(
+                "FieldPosition doesn't match avaiable options. Received: " + fieldPosition
+            );
 
-    public String display() //need all fields, clarify bools
-    {
-        return getPlayerName() + " " + getFieldPosition() + " " + isStarPlayer() + " " + getSeasonGoals();
-    }
-
-    public int getKicks()
-    {
-        return this.kicks;
-    }
-
-    public int getEffectiveDisposals()
-    {
-        return this.effectiveDisposals;
-    }
-
-    public double getEffectiveDisposalsPercentage()
-    {
-        if (getKicks() == 0)
-            return 0;
+        if(seasonGoals < 0)
+            throw new IllegalArgumentException(
+                "SeasonGoals can't be negative. Received: " + seasonGoals
+            );
         else
-            return (double)getEffectiveDisposals() * 100 / (double)getKicks();
+            this.seasonGoals = seasonGoals;
+
+        this.starPlayer = false;
+        this.isInjured = false;
+        this.isReported = false;
     }
 
+    /**
+    * Returns a string with the state of the player
+    */
+    public String display()
+    {
+        return getPlayerName() 
+            + " " + getFieldPosition() + " starPlayer: " + isStarPlayer()
+            + " goals: " + getSeasonGoals()  + " injured: " + isInjured() 
+            + " reported: " + isReported();
+    }
+
+    /**
+    * Returns the field position of the player
+    */
     public String getFieldPosition()
     {
         return this.fieldPosition;
     }
 
+    /**
+    * Returns the name of the player
+    */
     public String getPlayerName()
     {
         return this.playerName;
     }
 
-    public Score getScore()
-    {
-        return this.score;
-    }
-
+    /**
+    * Returns the player's season goals
+    */
     public int getSeasonGoals()
     {
         return this.seasonGoals;
     }
 
-    public String getStats()
-    {
-        //maybe move this to some stats model as well??
-        String playerStats = "";
-        playerStats += getPlayerName() + " is " + (isInjured() ? "" : "not ") + "injured,";
-        playerStats += " is " + (isReported() ? "" : "not ") + "reported, ";
-        playerStats += Integer.toString(getKicks()) + " kicks, ";
-        playerStats += Integer.toString(getScore().getGoals()) + " goals, ";
-        playerStats += "disposals " + String.format("%.2f", getEffectiveDisposalsPercentage()) +"%.";
-        return playerStats;
-    }
-
-    private void incrementKicks()
-    {
-        this.kicks++;
-    }
-
-    private void incrementSeasonGoals()
+    /**
+    * Increments the season goals by one
+    */
+    public void incrementSeasonGoals()
     {
         this.seasonGoals++;
     }
 
-    private void incrementEffectiveDisposals()
-    {
-        this.effectiveDisposals++;
-    }
-
-    public void setIsInjured(boolean isInjured)
-    {
-        this.isInjured = isInjured;
-    }
-
-    public void setIsReported(boolean isReported)
-    {
-        this.isReported = isReported;
-    }
-
+    /**
+    * Sets the player to be injured
+    */
     public void injure()
     {
         setIsInjured(true);
     }
 
+    /**
+    * Returns if the player is injured
+    */
     public boolean isInjured()
     {
         return this.isInjured;
     }
 
+    /**
+    * Returns if the place is reported
+    */
     public boolean isReported()
     {
         return this.isReported;
     }
 
+    /**
+    * Returns if the player is a star player
+    */
     public boolean isStarPlayer()
     {
         return this.starPlayer;
     }
 
+    /**
+    * Executes the player's kick and return the outcome
+    * as a playerKick
+    */
+    public PlayerKick kick()
+    {
+        PlayerKick playerKick = new PlayerKick(this, isStarPlayer());
+        if (playerKick.getResult().equals("Goal"))
+            incrementSeasonGoals();
+
+        return playerKick;
+    }
+
+    /**
+    * Sets the field postion of the player
+    * @param    fieldPosition    The desired field position
+    */
     public void setFieldPosition(String fieldPosition)
     {
         this.fieldPosition = fieldPosition;
     }
 
+    /**
+    * Sets if the player is injured or not
+    * @param    isInjured    The desired state of injury
+    */
+    public void setIsInjured(boolean isInjured)
+    {
+        this.isInjured = isInjured;
+    }
+
+    /**
+    * Sets if the player is reported or not
+    * @param    isReported    The desired state of being reported
+    */
+    public void setIsReported(boolean isReported)
+    {
+        this.isReported = isReported;
+    }
+
+    /**
+    * Sets the player's name
+    * @param    playerName    The player's name
+    */
     public void setPlayerName(String playerName)
     {
-        this.playerName = playerName;
+        if (Validator.isBlank(playerName))
+            System.out.println("Can't set blank playerName.");
+        else
+            this.playerName = playerName;
     }
 
+    /**
+    * Sets the player's season goals
+    * @param    seasonGoals    the number of goals
+    */
     public void setSeasonGoals(int seasonGoals)
     {
-        this.seasonGoals = seasonGoals;
+        if (seasonGoals < 0)
+            System.out.println("SeasonGoals can't be negative");
+        else
+            this.seasonGoals = seasonGoals;
     }
 
+    /**
+    * Sets if the player is a star or not
+    * @param    starPlayer    Desired state of star player
+    */
     public void setStarPlayer(boolean starPlayer)
     {
         this.starPlayer = starPlayer;
-    }
-
-    public String[] kick()
-    {
-        Event event = new Event();
-        String[] outcome = event.decideOutcome(this.fieldPosition, this.starPlayer);
-        
-        if(outcome[0].equals("Goal"))
-        {
-            this.score.addGoal();
-            this.incrementSeasonGoals();
-        }
-        if(outcome[0].equals("Behind"))
-        {
-            this.score.addBehind();
-            this.incrementEffectiveDisposals();
-        }
-        if(outcome[0].equals("Pass"))
-            this.incrementEffectiveDisposals();
-
-        this.incrementKicks();
-
-        return outcome;
     }
 }

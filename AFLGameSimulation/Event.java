@@ -1,137 +1,133 @@
+/**
+ * This class is responible for holding all the information
+ * for all the resulting outcomes during an event of the game
+ * 
+ * @author Daniel Schepisi
+ * @version ver 1.0.0
+ */
+import java.util.ArrayList;
+
 public class Event
 {
-    public Event()
-    {
+	private Player bouncerWinner;
+	private Player injuredPlayer;
+	private PlayerKick playerKick;
+	private Player receivingPlayer;
+	private ArrayList<Player> reportedPlayers;
 
-    }
+	public Event()
+	{
+		this.reportedPlayers = new ArrayList<Player>();
+	}
 
-    public String[] decideOutcome(String fieldPosition, boolean isStarPlayer) //move rand into here?
-    {
-        Double rand = Math.random();
-        String[] outcome = new String[2];
-        if (isStarPlayer)
-        {
-            switch (fieldPosition)
-            {
-                case "Forward":
-                    if (rand < 0.45)
-                        outcome[0] = "Goal";
-                    else if (rand < 0.85)
-                        outcome[0] = "Behind";
-                    else if (rand < 0.95)
-                    {
-                        outcome[0] = "Pass";
-                        outcome[1] = "Forward";
-                    }
-                    else
-                    {
-                        outcome[0] = "Turnover";
-                        outcome[1] = "Defender";
-                    }
-                    break;
+	/**
+    * Adds a reported player to the event
+    * @param    reported    The player who was reported
+    */
+	public void addReportedPlayer(Player reported)
+	{
+		getReportedPlayers().add(reported);
+	}
 
-                case "Midfielder":
-                    if (rand < 0.10)
-                        outcome[0] = "Goal";
-                    else if (rand < 0.20)
-                        outcome[0] = "Behind";
-                    else if (rand < 0.55)
-                    {
-                        outcome[0] = "Pass";
-                        outcome[1] = "Forward";
-                    }
-                    else if (rand < 0.90)
-                    {
-                        outcome[0] = "Pass";
-                        outcome[1] = "Midfielder";
-                    }
-                    else
-                    {
-                        outcome[0] = "Turnover";
-                        outcome[1] = "Midfielder";
-                    }
-                    break;
+	/**
+    * Gets the winner of the bounce if there is one
+    */
+	public Player getBounceWinner()
+	{
+		return this.bouncerWinner;
+	}
 
-                case "Defender":
-                    if (rand < 0.95)
-                    {
-                        outcome[0] = "Pass";
-                        outcome[1] = "Midfielder";
-                    }
-                    else
-                    {
-                        outcome[0] = "Turnover";
-                        outcome[1] = "Forward";
-                    }
-                    break;
+	/**
+    * Gets any injured players
+    */
+	public Player getInjuredPlayer()
+	{
+		return this.injuredPlayer;
+	}
 
-                default:
-                    //something went wrong
-                    break;
-            }
-        }
-        else 
-        {
-            switch (fieldPosition)
-            {
-                case "Forward":
-                    if (rand < 0.30)
-                        outcome[0] = "Goal";
-                    else if (rand < 0.70)
-                        outcome[0] = "Behind";
-                    else if (rand < 0.90)
-                    {
-                        outcome[0] = "Pass";
-                        outcome[1] = "Forward";
-                    }
-                    else
-                    {
-                        outcome[0] = "Turnover";
-                        outcome[1] = "Defender";
-                    }
-                    break;
+	/**
+    * Returns the name of the player who kicked
+	* the ball
+    */
+	public String getKickingPlayerName()
+	{
+		return getPlayerKick().getPlayerName();
+	}
 
-                case "Midfielder":
-                    if (rand < 0.05)
-                        outcome[0] = "Goal";
-                    else if (rand < 0.15)
-                        outcome[0] = "Behind";
-                    else if (rand < 0.45)
-                    {
-                        outcome[0] = "Pass";
-                        outcome[1] = "Forward";
-                    }
-                    else if (rand < 0.75)
-                    {
-                        outcome[0] = "Pass";
-                        outcome[1] = "Midfielder";
-                    }
-                    else
-                    {
-                        outcome[0] = "Turnover";
-                        outcome[1] = "Midfielder";
-                    }
-                    break;
+	/**
+    * Returns the playerKick associated with the event
+    */
+	public PlayerKick getPlayerKick()
+	{
+		return this.playerKick;
+	}
 
-                case "Defender":
-                    if (rand < 0.80)
-                    {
-                        outcome[0] = "Pass";
-                        outcome[1] = "Midfielder";
-                    }
-                    else
-                    {
-                        outcome[0] = "Turnover";
-                        outcome[1] = "Forward";
-                    }
-                    break;
+	/**
+    * Returns the player receiving the ball if there is one
+    */
+	public Player getReceivingPlayer()
+	{
+		return this.receivingPlayer;
+	}
 
-                default:
-                    //something went wrong
-                    break;
-            }
-        }
+	/**
+    * Returns any reported players during the event
+    */
+	public ArrayList<Player> getReportedPlayers()
+	{
+		return this.reportedPlayers;
+	}
 
-        return outcome;
-    }
+	/**
+    * Returns the result from the event's playerKick
+    */
+	public String getResult()
+	{
+		return getPlayerKick().getResult();
+	}
+
+	/**
+    * Set the bounce winner on the event
+    * @param    winner    The player who won the bounce
+    */
+	public void setBounceWinner(Player winner)
+	{
+		this.bouncerWinner = winner;
+	}
+
+	/**
+    * Adds any injured players to the event
+    * @param    injured    The player who was injured
+    */
+	public void setInjuredPlayer(Player injured)
+	{
+		this.injuredPlayer = injured;
+	}
+
+	/**
+    * Sets the playerKick on the event
+    * @param    kick    The playerKick for the event
+    */
+	public void setPlayerKick(PlayerKick kick)
+	{
+		this.playerKick = kick;
+	}
+
+	/**
+    * Sets the receiving player on the event
+    * @param    player    The player receiving the ball
+    */
+	public void setReceivingPlayer(Player player)
+	{
+		this.receivingPlayer = player;
+	}
+
+	/**
+    * Sets the reported players on the event
+    * @param    players    The players who were reported
+    */
+	public void setReportedPlayers(ArrayList<Player> players)
+	{
+		this.reportedPlayers = players;
+	}
 }

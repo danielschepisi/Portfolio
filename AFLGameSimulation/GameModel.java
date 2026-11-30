@@ -1,206 +1,146 @@
+/**
+ * This class contains the logic of the game. It is responsible for reading the team
+ * data in and creating the teams/players. Running the logic of individual events and
+ * then writing the team data to file.
+ * 
+ * @author Daniel Schepisi
+ * @version ver 1.0.0
+ */
 import java.util.ArrayList;
 import java.util.Collections;
 
-
 public class GameModel
 {
-    private final double REPORTED_CHANCE_PER_GAME = 0.01;
     private final double INJURED_CHANCE_PER_EVENT = 0.02;
-	private final int EVENTS_PER_QUARTER = 10;
-	// private final int EVENTS_PER_QUARTER = 80;
+	private final double REPORTED_CHANCE_PER_GAME = 0.01;
 
-    private Team[] teams;
-	private StringBuffer gamePlayNarrative;
-
-	private Player playerWithPossession;
+    private Player playerWithPossession;
+	private Team[] teams;
 	private Team teamWithPossession;
 
     public GameModel()
     {
-		this.gamePlayNarrative = new StringBuffer();
+
     }
 
     public GameModel(int starPlayers)
     {
     	this();
-		createTeams(starPlayers); //******* not sure about this constructor combo
+		createTeamsFromFile(starPlayers);
     }
 
-	private Player getPlayerWithPossession()
-	{
-		return this.playerWithPossession;
-	}
-
-	private Team getTeamWithPossession()
-	{
-		return this.teamWithPossession;
-	}
-
-	private void setPlayerWithPossession(Player player)
-	{
-		this.playerWithPossession = player;
-	}
-
-	private void setTeamWithPossession(Team team)
-	{
-		this.teamWithPossession = team;
-	}
-
-	public void setTeams(Team[] teams)
-    {
-        this.teams = teams;
-    }
-
-    public Team[] getTeams()
-    {
-        return this.teams;
-    }
-
-    public void setTeams(Team teamOne, Team teamTwo)
-    {
-        Team[] teamArray = {teamOne, teamTwo};
-        setTeams(teamArray);
-    }
-
+	/**
+    * Calculates the odds of a player being reported during an event
+    */
     private double chanceOfBeingReportedPerEvent()
     {
-        return REPORTED_CHANCE_PER_GAME / EVENTS_PER_QUARTER / 4;
+        return REPORTED_CHANCE_PER_GAME / AFLGame.EVENTS_PER_PERIOD / AFLGame.NUMBER_OF_PERIODS;
     }
 
-	private void swapTeams() //maybe call turnover
-    {
-        if (getTeams()[0] == getTeamWithPossession())
-            setTeamWithPossession(teams[1]);
-        else
-            setTeamWithPossession(teams[0]);
-    }
-
-	private final void createTeams(int starPlayers)
+	/**
+    * Creates the teams from reaading in data from file
+    * @param    starPlayers    The number of star players each team has
+    */
+	private final void createTeamsFromFile(int starPlayers)
     {
         FileIO fileio = new FileIO();
-
-        //need to catch error around here and terminate if Exception
-        //maybe we need this class to throw an Exception so that we can catch it here
-        //maybe we can put a throws in teh catch in fileio?
-        String teamAText = fileio.readFile("teamA.txt");
-        String teamBText = fileio.readFile("teamB.txt");
-
-        setTeams(new Team(teamAText, starPlayers), new Team(teamBText, starPlayers)); //condense?
+		try
+		{
+			String teamAText = fileio.readFile("teamA.txt");
+			String teamBText = fileio.readFile("teamB.txt");
+			setTeams(new Team(teamAText, starPlayers), new Team(teamBText, starPlayers));
+		}
+		catch (IllegalArgumentException e)
+		{
+			System.out.println("There was an error reading the file: " + e.getMessage());
+			System.out.println("Exiting game.");
+			System.exit(1);
+		}
     }
 
-	public String playGame()
-	{
-		int quarter = 1;
-		boolean continueGame = true;
-
-		do 
-        {
-			//could all this quarter stuff go to. a method
-			gamePlayNarrative.append("-------------------------\n"); //will have to changea ll these to get
-			gamePlayNarrative.append("Quarter: " + quarter + "\n");
-			gamePlayNarrative.append("-------------------------\n");
-			gamePlayNarrative.append("ADD SCORE XXXXXXXXXXXXXXXX\n"); //*******
-			gamePlayNarrative.append("ADD SCORE XXXXXXXXXXXXXXXX\n"); //*******
-					
-			for (int i = 1 ; i <= EVENTS_PER_QUARTER ; i++)
-			{
-				gamePlayNarrative.append("#" + i + "\t");
-				playEvent();
-				continueGame = enoughUninjuredPlayers();
-				if (!continueGame)
-					break;
-			}
-
-			setPlayerWithPossession(null);
-			setTeamWithPossession(null);
-
-			quarter++;
-		} while (quarter <= 4 && continueGame);
-
-		return gamePlayNarrative.toString();
-	}
-
-	private boolean enoughUninjuredPlayers() //name change, check injured players
-	{
-		for(Team team : getTeams())
-		{
-			if(team.getActivePlayers().size() < 18)
-			{
-				gamePlayNarrative.append("Game forfeit!\n");
-				return false;
-			}
-		}
-
-		return true;
-	}
-
+	/**
+    * Returns the name of the player who current has possession
+    */
 	private String currentPlayersName()
 	{
 		return getPlayerWithPossession().getPlayerName();
 	}
 
-	private void playEvent()
+	/**
+    * Returns the score for the team as a string
+    * @param    team    The team whose score is wanted
+    */
+	public String displayScoreForTeam(Team team)
 	{
-		if (getPlayerWithPossession() == null)
-		{
-			setTeamWithPossession(pickRandomTeam()); 
-			setPlayerWithPossession(
-				getTeamWithPossession().chooseRandomPlayerFromPosition("Midfielder")
-			);
-			gamePlayNarrative
-			.append(currentPlayersName() + "\t" + "Wins the ball from the bounce"+ "\n\t");
-		}
-
-		String[] eventOutcome = getPlayerWithPossession().kick();
-
-		// gamePlayNarrative.append(player.getPlayerName() + "\t" + eventOutcome[0] + eventOutcome[1] + "\n"); //too long? //must deal with pritn statements. this has nulls
-
-		switch (eventOutcome[0]) //watch for validation on assigning from teams
-		{
-			case "Goal":
-				gamePlayNarrative.append(currentPlayersName() + "\t" + "Scores a goal!"+ "\n");
-				//assign goal
-				getTeamWithPossession().scoreGoal();
-				// this.printScore();
-				setPlayerWithPossession(null);
-				break;
-			case "Behind":
-				gamePlayNarrative.append(currentPlayersName() + "\t" + "Scores a behind."+ "\n");
-				// assign behind
-				getTeamWithPossession().scoreBehind();
-				// this.printScore();
-				swapTeams();
-				setPlayerWithPossession(
-					getTeamWithPossession().chooseRandomPlayerFromPosition("Defender")
-				);
-				break;
-			case "Pass":
-				gamePlayNarrative
-				.append(currentPlayersName() + "\t" + "Passes to " + eventOutcome[1].toLowerCase());
-				setPlayerWithPossession(
-					getTeamWithPossession()
-						.chooseRandomPlayerFromPositionExcluding(eventOutcome[1], getPlayerWithPossession())
-				);
-				gamePlayNarrative.append(" " + currentPlayersName() + "\n");
-				break;
-			case "Turnover":
-				gamePlayNarrative
-				.append(currentPlayersName() + "\t" + "Turns over to " + eventOutcome[1].toLowerCase());
-				swapTeams();
-				setPlayerWithPossession(
-					getTeamWithPossession().chooseRandomPlayerFromPosition(eventOutcome[1]));
-				gamePlayNarrative.append(" " + currentPlayersName() + "\n");
-				break;
-			default:
-				//something went wrong
-				break;     
-		}
-
-		injurePlayers();
-		reportPlayers();
+		int index = (team == getTeams()[0]) ? 0 : 1;
+		return getTeams()[index].displayScore();
 	}
 
-	private void injurePlayers()
+	/**
+    * Returns the player with possession of the ball
+    */
+	public Player getPlayerWithPossession()
+	{
+		return this.playerWithPossession;
+	}
+
+	/**
+    * Returns the array of teams in the game
+    */
+    public Team[] getTeams()
+    {
+        return this.teams;
+    }
+
+	/**
+    * Returns the name of the team
+    * @param    team    The team whose name is wanted
+    */
+	public String getTeamNameForTeam(Team team)
+	{
+		int index = (team == getTeams()[0]) ? 0 : 1;
+		return getTeams()[index].getTeamName();
+	}
+
+	/**
+    * Returns the team with possession of the ball
+    */
+	public Team getTeamWithPossession()
+	{
+		return this.teamWithPossession;
+	}
+
+	/**
+    * Determines and returns the winning team
+    */
+	public Team getWinningTeam()
+	{
+		Team winningTeam = null;
+		Team forfeitTeam = teamWithoutEnoughPlayers();
+		if (forfeitTeam != null)
+		{
+			if (forfeitTeam == getTeams()[0])
+				winningTeam = getTeams()[1];
+			if (forfeitTeam == getTeams()[1])
+				winningTeam = getTeams()[0];
+		}
+		else
+		{
+			if (getTeams()[0].getPoints() > getTeams()[1].getPoints())
+				winningTeam = getTeams()[0];
+			if (getTeams()[1].getPoints() > getTeams()[0].getPoints())
+				winningTeam = getTeams()[1];
+		}
+
+		return winningTeam;
+	}
+
+	/**
+    * Determines if a player should be injured during an event,
+	* injures the player and records it on the event
+    * @param    currentEvent    The event on which to record the injury
+    */
+	private void injurePlayers(Event currentEvent)
 	{
 		if(Math.random() < INJURED_CHANCE_PER_EVENT)
 		{
@@ -212,12 +152,85 @@ public class GameModel
 				Player injuredPlayer = activePlayers.get(0);
 				injuredPlayer.injure();
 				team.replacePlayer(injuredPlayer);
-				gamePlayNarrative.append("\t" + injuredPlayer.getPlayerName() + " was injured.\n");
+				currentEvent.setInjuredPlayer(injuredPlayer);
 			}
 		}
 	}
 
-	private void reportPlayers()
+	/**
+    * Selects and returns a team at random
+    */
+    private Team pickRandomTeam()
+    {
+    	return (Math.random() < 0.5) ? teams[0] : teams[1];
+    }
+
+	/**
+    * Creates, plays out and returns an event
+    */
+	public Event playEvent()
+	{
+		Event currentEvent = new Event();
+		if (getPlayerWithPossession() == null)
+		{
+			setTeamWithPossession(pickRandomTeam()); 
+			setPlayerWithPossession(
+				getTeamWithPossession().chooseRandomPlayerFromPosition("Midfielder")
+			);
+			currentEvent.setBounceWinner(getPlayerWithPossession());
+		}
+
+		PlayerKick playerKick = getPlayerWithPossession().kick();
+		currentEvent.setPlayerKick(playerKick);
+
+		switch (playerKick.getResult())
+		{
+			case "Goal":
+				getTeamWithPossession().scoreGoal();
+				setPlayerWithPossession(null);
+				break;
+			case "Behind":
+				getTeamWithPossession().scoreBehind();
+				swapTeams();
+				setPlayerWithPossession(
+					getTeamWithPossession().chooseRandomPlayerFromPosition("Defender")
+				);
+				break;
+			case "Pass":
+				setPlayerWithPossession(
+					getTeamWithPossession()
+						.chooseRandomPlayerFromPositionExcluding(
+							playerKick.getToFieldPosition(), getPlayerWithPossession()
+						)
+				);
+				currentEvent.setReceivingPlayer(getPlayerWithPossession());
+				break;
+			case "Turnover":
+				swapTeams();
+				setPlayerWithPossession(
+					getTeamWithPossession()
+						.chooseRandomPlayerFromPosition(playerKick.getToFieldPosition())
+				);
+				currentEvent.setReceivingPlayer(getPlayerWithPossession());
+				break;
+			default:
+				System.out.println("An unexpected result was received in GameModel.");
+				break;     
+		}
+
+		injurePlayers(currentEvent);
+		reportPlayers(currentEvent);
+
+		return currentEvent;
+	}
+
+	/**
+    * Determines if a player should be reported during an event,
+	* reports the palyer and records it on the event
+    * @param    currentEvent    The event on which to record 
+	* the reported player
+    */
+	private void reportPlayers(Event currentEvent)
 	{
 		for(Team team : getTeams())
 		{
@@ -225,15 +238,95 @@ public class GameModel
 			{
 				if(Math.random() < chanceOfBeingReportedPerEvent())
 				{
-					player.setIsReported(true); //maybe chagne to report
-					gamePlayNarrative.append("\t" + player.getPlayerName() + " was reported.\n");
+					player.setIsReported(true);
+					currentEvent.addReportedPlayer(player);
 				}
 			}
 		}
 	}
 
-    private Team pickRandomTeam()
+	/**
+    * Writes the player data to file
+    */
+	public void saveStatsToFile()
+	{
+        FileIO fileio = new FileIO();
+        for(Team team : teams)
+        {
+			String teamData = team.getTeamName();
+			for(Player player : team.getPlayers())
+			{
+				teamData += "\n" + player.getPlayerName() + "," + player.getFieldPosition() 
+					+ "," + player.getSeasonGoals();
+			} 
+
+            String fileName = team.getTeamName().replaceAll("\\s", "") + "Updated.txt";
+            fileio.writeFile(teamData, fileName);
+        }
+	}
+
+	/**
+    * Sets the player with possession
+    * @param    player    The player who now has possession
+    */
+	public void setPlayerWithPossession(Player player)
+	{
+		this.playerWithPossession = player;
+	}
+
+	/**
+    * Sets the teams of the game
+    * @param    teams    The teams involved in the game
+    */
+	public void setTeams(Team[] teams)
     {
-    	return (Math.random() < 0.5) ? teams[0] : teams[1];
+        this.teams = teams;
     }
+
+	/**
+    * A helper method to set the teams of the game
+    * @param    teamOne    The first team playing
+    * @param    teamTwo    The second team playing
+    */
+    public void setTeams(Team teamOne, Team teamTwo)
+    {
+        Team[] teamArray = {teamOne, teamTwo};
+        setTeams(teamArray);
+    }
+
+	/**
+    * Sets the team with possession of the ball
+    * @param    team    The team with possession
+    */
+	public void setTeamWithPossession(Team team)
+	{
+		this.teamWithPossession = team;
+	}
+
+	/**
+    * Swaps the team with possession of the ball
+    */
+	private void swapTeams()
+    {
+        if (getTeams()[0] == getTeamWithPossession())
+            setTeamWithPossession(teams[1]);
+        else
+            setTeamWithPossession(teams[0]);
+    }
+
+	/**
+    * Returns the first team without enough players if any
+    */
+	public Team teamWithoutEnoughPlayers()
+	{
+		for(Team team : getTeams())
+		{
+			if(team.getActivePlayers().size() < 18)
+			{
+				return team;
+			}
+		}
+
+		return null;
+	}
 }
